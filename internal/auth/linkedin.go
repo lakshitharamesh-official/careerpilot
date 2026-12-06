@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/mail"
 	"net/url"
@@ -110,8 +111,16 @@ func (h *Handler) finishLinkedIn(w http.ResponseWriter, r *http.Request, provide
 	if owner != nil {
 		page = "settings"
 	}
-	if callback.Get("error") != "" || callback.Get("code") == "" {
-		redirect("cancelled", page)
+	if code := callback.Get("error"); code != "" || callback.Get("code") == "" {
+		status := "authorization_failed"
+		switch code {
+		case "unauthorized_scope_error", "invalid_scope", "insufficient_scope":
+			status = "scope_missing"
+		case "user_cancelled_login", "user_cancelled_authorize", "access_denied":
+			status = "cancelled"
+		}
+		slog.Warn("LinkedIn authorization stopped", "reason", status)
+		redirect(status, page)
 		return
 	}
 	identity, err := provider.Exchange(ctx, callback.Get("code"), nonce, verifier)

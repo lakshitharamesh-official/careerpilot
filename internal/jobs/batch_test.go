@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"careerpilot/internal/platform/gemini"
+	"github.com/jackc/pgx/v5/pgtype"
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
@@ -91,6 +92,10 @@ func TestBatchQueueAgainstPostgres(t *testing.T) {
 	if state := row("SELECT state FROM resume_batch_items WHERE id=$1", item.id); state != "queued" {
 		t.Fatal(state)
 	}
+	if _, err := h.claimBatchItem(ctx); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("expected provider-wide cooldown, got %v", err)
+	}
+	exec("UPDATE resume_batch_limits SET blocked_until=now()")
 	exec("UPDATE resume_batch_items SET available_at=now() WHERE id=$1", item.id)
 	for range 2 {
 		item, err = h.claimBatchItem(ctx)
@@ -105,6 +110,28 @@ func TestBatchQueueAgainstPostgres(t *testing.T) {
 	versionText := row("SELECT content FROM resume_versions WHERE user_id=$1 AND job_id=$2", owner, second)
 	if !strings.HasPrefix(versionText, "Test Candidate\n\nWork Experience") || !strings.Contains(versionText, "Skills: Java") {
 		t.Fatalf("unexpected factual reorder: %q", versionText)
+	}
+	var batchItemID, previousVersionID, resumeUUID, jobUUID pgtype.UUID
+	if err := db.QueryRowContext(ctx, "SELECT id,version_id FROM resume_batch_items WHERE user_id=$1 AND batch_id=$2 AND job_id=$3",
+		owner, batch, second).Scan(&batchItemID, &previousVersionID); err != nil {
+		t.Fatal(err)
+	}
+	if resumeUUID.Scan(resume) != nil || jobUUID.Scan(second) != nil {
+		t.Fatal("invalid fixture ID")
+	}
+	target, err := h.loadResumeJob(ctx, owner, resumeUUID, jobUUID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	edited, err := h.saveBatchEdit(ctx, owner, resume, second, batchItemID, previousVersionID, target, versionText+"\nChecked by candidate.")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if current := row("SELECT version_id FROM resume_batch_items WHERE id=$1", batchItemID); current != edited.ID {
+		t.Fatal("edited version is missing from the batch")
+	}
+	if _, err := h.saveBatchEdit(ctx, owner, resume, second, batchItemID, previousVersionID, target, "Stale text"); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("stale edit should be rejected: %v", err)
 	}
 	request := httptest.NewRequest(http.MethodGet, "/", nil)
 	request.SetPathValue("id", batch)
@@ -129,6 +156,16 @@ func TestBatchQueueAgainstPostgres(t *testing.T) {
 			t.Fatalf("not a PDF: %v", err)
 		}
 	}
+	// An expired final attempt must be persisted even if nothing else can be claimed.
+	exec(`UPDATE resume_batch_items SET state='running', attempts=3, lease_id=gen_random_uuid(),
+		lease_expires_at=now()-interval '1 second' WHERE user_id=$1 AND batch_id=$2`, owner, batch)
+	if _, err := h.claimBatchItem(ctx); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("unexpected claim: %v", err)
+	}
+	if failed := row("SELECT count(*)::text FROM resume_batch_items WHERE user_id=$1 AND batch_id=$2 AND state='failed'", owner, batch); failed != "2" {
+		t.Fatal("expired final attempts were not recorded as failed")
+	}
+
 }
 
 func TestBatchRejectsInventedSectionIDs(t *testing.T) {

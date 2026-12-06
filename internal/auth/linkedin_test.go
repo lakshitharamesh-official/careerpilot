@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"strings"
 	"testing"
 
 	"careerpilot/internal/platform/linkedin"
@@ -91,6 +92,23 @@ func TestLinkedInFlowAgainstPostgres(t *testing.T) {
 	mux.ServeHTTP(response, request)
 	if response.Code != http.StatusConflict {
 		t.Fatal("disconnect should preserve the only sign-in method", response.Code)
+	}
+	password := httptest.NewRequest(http.MethodPost, "http://localhost:5173/api/v1/profile/linkedin/password",
+		strings.NewReader(`{"password":"fixture-only-password"}`))
+	password.AddCookie(session)
+	withPassword := httptest.NewRecorder()
+	mux.ServeHTTP(withPassword, password)
+	if withPassword.Code != http.StatusNoContent {
+		t.Fatal(withPassword.Code, withPassword.Body.String())
+	}
+	disconnect := httptest.NewRecorder()
+	mux.ServeHTTP(disconnect, request)
+	if disconnect.Code != http.StatusNoContent {
+		t.Fatal(disconnect.Code, disconnect.Body.String())
+	}
+	var connected bool
+	if err := db.QueryRow("SELECT EXISTS(SELECT FROM linkedin_accounts WHERE subject=$1)", fixture.identity.Subject).Scan(&connected); err != nil || connected {
+		t.Fatalf("provider still linked: %v, %v", connected, err)
 	}
 }
 

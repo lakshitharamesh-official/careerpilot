@@ -411,7 +411,7 @@ export function JobMatcher({
             <summary className="cursor-pointer font-medium">View saved description</summary>
             <p className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap wrap-anywhere text-muted">{active.description}</p>
           </details>
-          <ExperienceComparison key={active.id} jobId={active.id} refresh={experienceRefresh} onEdit={() => onOpenProfile(active.id)} />
+          <ExperienceComparison key={`experience-${active.id}`} jobId={active.id} refresh={experienceRefresh} onEdit={() => onOpenProfile(active.id)} />
           {error && <p role="alert" className="mt-3 text-sm text-error">{error}</p>}
           {needsSkills && (
             <button className="text-action mt-2 text-sm" type="button" onClick={() => onTailorResume(active.id)}>
@@ -430,7 +430,7 @@ export function JobMatcher({
             )}
           </div>
           {manualOpen && (
-            <form key={active.id} className="mt-4 space-y-3 rounded-xl border border-line bg-surface p-4" onSubmit={(event) => void matchManually(event, active)}>
+            <form key={`manual-${active.id}`} className="mt-4 space-y-3 rounded-xl border border-line bg-surface p-4" onSubmit={(event) => void matchManually(event, active)}>
               <h4 className="text-sm font-semibold">Match without Gemini</h4>
               <p className="text-sm text-muted">Copy the skill names from the posting, separated by commas or new lines. CareerPilot checks each name against the saved text.</p>
               <fieldset className="space-y-3" disabled={busy || importing || selectedPosting !== null}>

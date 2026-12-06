@@ -23,7 +23,7 @@ type Props = {
   onOpenMatch: (jobId?: string) => void;
   onOpenTracker: (jobId: string) => void;
   onOpenInterview: (versionId: string) => void;
-  versionTarget: { resumeId: string; versionId: string } | null;
+  versionTarget: { resumeId: string; versionId: string; batchItemId?: string } | null;
   onVersionOpened: () => void;
 };
 
@@ -168,6 +168,7 @@ export function ResumeUpload({ active, targetJobId, onProfileChanged, onUploaded
             onOpenTracker={onOpenTracker}
             onOpenInterview={onOpenInterview}
             targetVersionId={versionTarget?.resumeId === selected.id ? versionTarget.versionId : undefined}
+            targetBatchItemId={versionTarget?.batchItemId}
             onVersionOpened={onVersionOpened}
           />
           <ResumeReview key={`text-review-${selected.id}`} resumeId={selected.id} />

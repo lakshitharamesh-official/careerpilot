@@ -27,8 +27,8 @@ type batchItem struct {
 	attempt                           int
 }
 
-// StartBatchWorkers runs two workers in this process. A database lease fences
-// writes and allows a different process to recover an interrupted attempt.
+// StartBatchWorkers runs a pair of workers. PostgreSQL limits concurrent leases
+// across processes and lets any worker recover an interrupted attempt.
 func (h *Handler) StartBatchWorkers(ctx context.Context) func() {
 	var wg sync.WaitGroup
 	for range 2 {
@@ -72,17 +72,31 @@ func waitBatch(ctx context.Context, delay time.Duration) bool {
 }
 
 func (h *Handler) claimBatchItem(ctx context.Context) (batchItem, error) {
-	_, err := h.db.ExecContext(ctx, `
+	tx, err := h.db.BeginTx(ctx, nil)
+	if err != nil {
+		return batchItem{}, err
+	}
+	defer tx.Rollback()
+	var locked bool
+	if err := tx.QueryRowContext(ctx, "SELECT pg_try_advisory_xact_lock(hashtextextended('careerpilot:batch-worker-claim',0))").Scan(&locked); err != nil {
+		return batchItem{}, err
+	}
+	if !locked {
+		return batchItem{}, sql.ErrNoRows
+	}
+	_, err = tx.ExecContext(ctx, `
 		UPDATE resume_batch_items SET state='failed',lease_id=NULL,lease_expires_at=NULL,message='Retry limit reached after an interruption.'
 		WHERE state='running' AND lease_expires_at <= now() AND attempts=3`)
 	if err != nil {
 		return batchItem{}, err
 	}
 	var item batchItem
-	err = h.db.QueryRowContext(ctx, `
+	err = tx.QueryRowContext(ctx, `
 		WITH next AS (
 			SELECT user_id,id FROM resume_batch_items
 			WHERE attempts<3 AND ((state='queued' AND available_at<=now()) OR (state='running' AND lease_expires_at<=now()))
+			AND (SELECT count(*) FROM resume_batch_items WHERE state='running' AND lease_expires_at>now()) < 2
+			AND NOT EXISTS (SELECT FROM resume_batch_limits WHERE provider='gemini' AND blocked_until>now())
 			ORDER BY available_at,id LIMIT 1 FOR UPDATE SKIP LOCKED
 		)
 		UPDATE resume_batch_items i SET state='running',attempts=i.attempts+1,lease_id=gen_random_uuid(),
@@ -91,7 +105,16 @@ func (h *Handler) claimBatchItem(ctx context.Context) (batchItem, error) {
 		WHERE i.user_id=n.user_id AND i.id=n.id AND b.user_id=i.user_id AND b.id=i.batch_id
 		RETURNING i.user_id,i.id,i.lease_id,i.job_id,b.resume_id,i.attempts`).
 		Scan(&item.owner, &item.id, &item.lease, &item.jobID, &item.resumeID, &item.attempt)
-	return item, err
+	if errors.Is(err, sql.ErrNoRows) {
+		if commitErr := tx.Commit(); commitErr != nil {
+			return batchItem{}, commitErr
+		}
+		return batchItem{}, err
+	}
+	if err != nil {
+		return batchItem{}, err
+	}
+	return item, tx.Commit()
 }
 
 func (h *Handler) runBatchItem(ctx context.Context, item batchItem) {
@@ -104,10 +127,12 @@ func (h *Handler) runBatchItem(ctx context.Context, item batchItem) {
 	state, message := "queued", "Generation interrupted. Retrying."
 	delay := time.Duration(item.attempt*item.attempt) * 15 * time.Second
 	var upstream *gemini.HTTPError
+	rateLimited := false
 	switch {
 	case errors.Is(err, gemini.ErrNotConfigured):
 		state, message = "failed", "Gemini is not configured on this server."
 	case errors.As(err, &upstream) && upstream.Status == 429:
+		rateLimited = true
 		message = "Gemini rate limit reached. Waiting to retry."
 		delay = max(delay, upstream.RetryAfter)
 		until := time.Now().Add(delay).UnixNano()
@@ -129,8 +154,12 @@ func (h *Handler) runBatchItem(ctx context.Context, item batchItem) {
 	saveCtx, saveCancel := context.WithTimeout(ctx, 4*time.Second)
 	defer saveCancel()
 	_, persistErr := h.db.ExecContext(saveCtx, `
+		WITH provider_limit AS (
+			INSERT INTO resume_batch_limits (provider,blocked_until) SELECT 'gemini',$6::timestamptz WHERE $7::boolean
+			ON CONFLICT (provider) DO UPDATE SET blocked_until=GREATEST(resume_batch_limits.blocked_until,EXCLUDED.blocked_until)
+		)
 		UPDATE resume_batch_items SET state=$4,message=$5,available_at=$6,lease_id=NULL,lease_expires_at=NULL
-		WHERE user_id=$1 AND id=$2 AND lease_id=$3`, item.owner, item.id, item.lease, state, message, time.Now().Add(delay))
+		WHERE user_id=$1 AND id=$2 AND lease_id=$3`, item.owner, item.id, item.lease, state, message, time.Now().Add(delay), rateLimited)
 	if persistErr != nil {
 		slog.Warn("could not record resume batch failure", "error_type", fmt.Sprintf("%T", persistErr))
 	}

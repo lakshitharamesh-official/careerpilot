@@ -5,6 +5,8 @@ const feedback: Record<string, string> = {
   connected: "LinkedIn account connected.",
   cancelled: "LinkedIn sign-in was canceled.",
   invalid_flow: "This LinkedIn sign-in expired. Start it again.",
+  scope_missing: "LinkedIn hasn’t granted this app the openid, profile, and email permissions. Check the app’s Products and Auth tabs.",
+  authorization_failed: "LinkedIn stopped authorization before it returned a sign-in code. Check the developer app’s product access and try again.",
   provider_error: "LinkedIn could not complete sign-in. Try again.",
   email_exists: "Sign in with your existing CareerPilot account, then connect LinkedIn in Settings.",
   email_required: "LinkedIn did not provide a verified email. Create an account with email, then connect LinkedIn in Settings.",

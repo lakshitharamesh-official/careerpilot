@@ -65,7 +65,7 @@ export function App() {
   const [view, setView] = useState<View>(activeView);
   const [jobView, setJobView] = useState<"discover" | "match">("discover");
   const [resumeTargetJob, setResumeTargetJob] = useState<string | null>(null);
-  const [versionTarget, setVersionTarget] = useState<{ resumeId: string; versionId: string } | null>(null);
+  const [versionTarget, setVersionTarget] = useState<{ resumeId: string; versionId: string; batchItemId?: string } | null>(null);
   const [interviewVersionId, setInterviewVersionId] = useState<string | null>(null);
   const [trackerFocusJob, setTrackerFocusJob] = useState<string | null>(null);
   const clearVersionTarget = useCallback(() => setVersionTarget(null), []);
@@ -134,6 +134,7 @@ export function App() {
       setUser(null);
       setJobView("discover");
       setSelectedPosting(null);
+      setManualLinkedIn(false);
       setResumeTargetJob(null);
       setVersionTarget(null);
       setTrackerFocusJob(null);
@@ -249,7 +250,7 @@ export function App() {
                 openJobs("match", jobId);
               }}
               onAddLinkedIn={() => { setManualLinkedIn(true); openJobs("match"); }}
-              onOpenVersion={(resumeId, versionId) => { setVersionTarget({ resumeId, versionId }); openView("resume"); }}
+              onOpenVersion={(resumeId, versionId, batchItemId) => { setVersionTarget({ resumeId, versionId, batchItemId }); openView("resume"); }}
             />
           </div>
           <div hidden={jobView !== "match"} className="card max-w-2xl">

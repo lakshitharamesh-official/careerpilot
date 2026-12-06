@@ -12,7 +12,7 @@ export function BatchTailoring({ choices, active, onClear, onOpenVersion, onOpen
   choices: BatchChoice[];
   active: boolean;
   onClear: () => void;
-  onOpenVersion: (resumeId: string, versionId: string) => void;
+  onOpenVersion: (resumeId: string, versionId: string, batchItemId: string) => void;
   onOpenResume: () => void;
 }) {
   const [resumes, setResumes] = useState<{ id: string; filename: string }[]>([]);
@@ -33,7 +33,7 @@ export function BatchTailoring({ choices, active, onClear, onOpenVersion, onOpen
     ]).then(([documents, batches]) => {
       if (controller.signal.aborted) return;
       setResumes(documents.items);
-      setHistory(batches);
+      setHistory((items) => [...items, ...batches.filter((batch: BatchSummary) => !items.some(({ id }) => id === batch.id))].slice(0, 10));
       setBatchId((current) => current || batches[0]?.id || "");
     }).catch((error: unknown) => { if (!controller.signal.aborted) setError(apiErrorMessage(error)); });
     return () => controller.abort();
@@ -70,7 +70,7 @@ export function BatchTailoring({ choices, active, onClear, onOpenVersion, onOpen
         body: JSON.stringify({ resumeId, jobs: choices.map(({ jobId, url }) => jobId ? { jobId } : { url }) }),
       });
       const { id } = await response.json();
-      setHistory((items) => [{ id, createdAt: new Date().toISOString() }, ...items]);
+      setHistory((items) => [{ id, createdAt: new Date().toISOString() }, ...items.filter((item) => item.id !== id)].slice(0, 10));
       setBatch(null);
       setBatchId(id);
       onClear();
@@ -140,7 +140,7 @@ export function BatchTailoring({ choices, active, onClear, onOpenVersion, onOpen
                 {item.message && <p className="mt-1 text-sm text-muted">{item.message}</p>}
                 {item.versionId && (
                   <div className="mt-2 flex flex-wrap gap-3">
-                    <button className="text-action" type="button" onClick={() => onOpenVersion(visible.resumeId, item.versionId!)}>Preview and edit</button>
+                    <button className="text-action" type="button" onClick={() => onOpenVersion(visible.resumeId, item.versionId!, item.id)}>Preview and edit</button>
                     <button className="text-action" type="button" onClick={() => void download(`/resumes/${encodeURIComponent(visible.resumeId)}/versions/${encodeURIComponent(item.versionId!)}/pdf`)}>Download PDF</button>
                   </div>
                 )}

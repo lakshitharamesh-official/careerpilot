@@ -41,7 +41,18 @@ func (h *Handler) SaveVersion(w http.ResponseWriter, r *http.Request, owner stri
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
 	defer cancel()
-	version, err := storeVersion(ctx, h.db, owner, r.PathValue("id"), input.JobID, target, *input.Text)
+	var version resumeVersion
+	var err error
+	if input.BatchItemID == "" && input.PreviousVersionID == "" {
+		version, err = storeVersion(ctx, h.db, owner, r.PathValue("id"), input.JobID, target, *input.Text)
+	} else {
+		var item, previous pgtype.UUID
+		if item.Scan(input.BatchItemID) != nil || previous.Scan(input.PreviousVersionID) != nil {
+			fail(w, http.StatusUnprocessableEntity, "invalid_batch_selection", "Reopen this version from the batch before saving.")
+			return
+		}
+		version, err = h.saveBatchEdit(ctx, owner, r.PathValue("id"), input.JobID, item, previous, target, *input.Text)
+	}
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		fail(w, http.StatusConflict, "draft_changed", "The resume or job changed. Reopen the draft and try again.")
@@ -51,6 +62,30 @@ func (h *Handler) SaveVersion(w http.ResponseWriter, r *http.Request, owner stri
 		version.SourceURL = target.SourceURL
 		send(w, http.StatusOK, version)
 	}
+}
+
+func (h *Handler) saveBatchEdit(ctx context.Context, owner, resumeID, jobID string, item, previous pgtype.UUID, target resumeJob, text string) (resumeVersion, error) {
+	tx, err := h.db.BeginTx(ctx, nil)
+	if err != nil {
+		return resumeVersion{}, err
+	}
+	defer tx.Rollback()
+
+	version, err := storeVersion(ctx, tx, owner, resumeID, jobID, target, text)
+	if err != nil {
+		return resumeVersion{}, err
+	}
+	var id string
+	err = tx.QueryRowContext(ctx, `
+		UPDATE resume_batch_items i SET version_id=$6
+		FROM resume_batches b
+		WHERE i.user_id=$1 AND i.id=$2 AND i.job_id=$3 AND i.version_id=$4 AND i.state='completed'
+		  AND b.user_id=i.user_id AND b.id=i.batch_id AND b.resume_id=$5
+		RETURNING i.id`, owner, item, jobID, previous, resumeID, version.ID).Scan(&id)
+	if err != nil {
+		return resumeVersion{}, err
+	}
+	return version, tx.Commit()
 }
 
 type versionStore interface {

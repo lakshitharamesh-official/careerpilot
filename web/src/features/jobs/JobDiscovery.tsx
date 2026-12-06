@@ -103,7 +103,7 @@ export function JobDiscovery({
   active: boolean;
   onOpenProfile: () => void;
   onMatch: (url: string, jobId?: string) => void;
-  onOpenVersion: (resumeId: string, versionId: string) => void;
+  onOpenVersion: (resumeId: string, versionId: string, batchItemId: string) => void;
   onAddLinkedIn: () => void;
 }) {
   const [filters, setFilters] = useState(emptyFilters);

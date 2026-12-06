@@ -22,6 +22,7 @@ type Draft = {
   reordered?: boolean;
   savedText?: string;
   versionId?: string;
+  batchItemId?: string;
   sourceUrl?: string;
 };
 
@@ -42,6 +43,7 @@ export function ResumeTailoring({
   onOpenTracker,
   onOpenInterview,
   targetVersionId,
+  targetBatchItemId,
   onVersionOpened,
 }: {
   resumeId: string;
@@ -51,6 +53,7 @@ export function ResumeTailoring({
   onOpenTracker: (jobId: string) => void;
   onOpenInterview: (versionId: string) => void;
   targetVersionId?: string;
+  targetBatchItemId?: string;
   onVersionOpened: () => void;
 }) {
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -84,11 +87,11 @@ export function ResumeTailoring({
     setMessage("");
     request(`${path}/versions/${encodeURIComponent(targetVersionId)}`, { signal: controller.signal })
       .then((response) => response.json() as Promise<Version>)
-      .then((version) => { if (!controller.signal.aborted) showVersion(version); })
+      .then((version) => { if (!controller.signal.aborted) showVersion(version, targetBatchItemId); })
       .catch((error: unknown) => { if (!controller.signal.aborted) setError(apiErrorMessage(error)); })
       .finally(() => { if (!controller.signal.aborted) onVersionOpened(); });
     return () => controller.abort();
-  }, [path, targetVersionId, onVersionOpened]);
+  }, [path, targetVersionId, targetBatchItemId, onVersionOpened]);
 
   async function run(operation: () => Promise<void>) {
     setBusy(true);
@@ -105,11 +108,11 @@ export function ResumeTailoring({
     }
   }
 
-  function post(endpoint: string, jobId: string, text?: string) {
+  function post(endpoint: string, jobId: string, text?: string, edit?: { batchItemId: string; previousVersionId: string }) {
     return request(`${path}/${endpoint}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ jobId, text }),
+      body: JSON.stringify({ jobId, text, ...edit }),
     });
   }
 
@@ -131,21 +134,23 @@ export function ResumeTailoring({
     });
   }
 
-  function showVersion(version: Version) {
+  function showVersion(version: Version, batchItemId?: string) {
     setDraft({
       jobId: version.jobId, jobTitle: version.jobTitle, text: version.text,
       checkedText: version.text, report: version.report, savedText: version.text,
-      versionId: version.id, sourceUrl: version.sourceUrl,
+      versionId: version.id, sourceUrl: version.sourceUrl, batchItemId,
     });
   }
 
   function save(current: Draft) {
     void run(async () => {
-      const response = await post("versions", current.jobId, current.text);
+      const edit = current.batchItemId && current.versionId
+        ? { batchItemId: current.batchItemId, previousVersionId: current.versionId } : undefined;
+      const response = await post("versions", current.jobId, current.text, edit);
       const version: Version = await response.json();
       setVersions((items) => [version, ...items.filter(({ id }) => id !== version.id)].slice(0, 20));
-      showVersion(version);
-      setMessage("Resume version saved.");
+      showVersion(version, current.batchItemId);
+      setMessage(current.batchItemId ? "Resume version saved and updated in the batch." : "Resume version saved.");
     });
   }
 

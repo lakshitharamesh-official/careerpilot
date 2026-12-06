@@ -34,9 +34,9 @@ confirmed profile skills a posting mentions. Analyzed jobs can additionally show
 weighted compatibility against explicit requirements.
 
 Set `GEMINI_API_KEY` and optionally `GEMINI_MODEL`. Select up to eight jobs and
-choose an uploaded resume. Two workers per Go process lease queue items from
-PostgreSQL. The worker retries transient failures at most three times and
-observes provider rate-limit delays. Completed items open in Resume Studio for
+choose an uploaded resume. PostgreSQL allows up to two simultaneous
+leases across worker processes. Each item can run up to three attempts, and
+provider rate-limit delays are persisted in PostgreSQL. Completed items open in Resume Studio for
 editing and side-by-side comparison. The PDF renderer uses an embedded font.
 For characters outside its coverage use the browser print view.
 

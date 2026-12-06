@@ -15,8 +15,10 @@ import (
 const maxDraftBytes = 256 << 10
 
 type draftRequest struct {
-	JobID string  `json:"jobId"`
-	Text  *string `json:"text,omitempty"`
+	JobID             string  `json:"jobId"`
+	Text              *string `json:"text,omitempty"`
+	BatchItemID       string  `json:"batchItemId,omitempty"`
+	PreviousVersionID string  `json:"previousVersionId,omitempty"`
 }
 
 type draftReport struct {

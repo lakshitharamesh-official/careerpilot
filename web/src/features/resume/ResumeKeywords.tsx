@@ -49,6 +49,7 @@ export function ResumeKeywords({
   onOpenTracker,
   onOpenInterview,
   targetVersionId,
+  targetBatchItemId,
   onVersionOpened,
 }: {
   resumeId: string;
@@ -59,6 +60,7 @@ export function ResumeKeywords({
   onOpenTracker: (jobId: string) => void;
   onOpenInterview: (versionId: string) => void;
   targetVersionId?: string;
+  targetBatchItemId?: string;
   onVersionOpened: () => void;
 }) {
   const [jobs, setJobs] = useState<SavedJob[] | null>(null);
@@ -157,6 +159,7 @@ export function ResumeKeywords({
         onOpenTracker={onOpenTracker}
         onOpenInterview={onOpenInterview}
         targetVersionId={targetVersionId}
+        targetBatchItemId={targetBatchItemId}
         onVersionOpened={onVersionOpened}
       />
     </section>

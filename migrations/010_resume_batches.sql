@@ -31,6 +31,11 @@ CREATE TABLE resume_batch_items (
         ON DELETE SET NULL (version_id),
     CHECK ((state = 'running') = (lease_id IS NOT NULL AND lease_expires_at IS NOT NULL))
 );
+CREATE TABLE resume_batch_limits (
+    provider text PRIMARY KEY,
+    blocked_until timestamptz NOT NULL
+);
+
 CREATE INDEX resume_batch_queue_idx ON resume_batch_items (available_at, id) WHERE state = 'queued';
 CREATE INDEX resume_batch_lease_idx ON resume_batch_items (lease_expires_at) WHERE state = 'running';
 
