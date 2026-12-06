@@ -42,3 +42,14 @@
 | LinkedIn rejects the redirect URL | Register the exact browser-facing callback from [LinkedIn setup](linkedin-and-batch.md#linkedin-sign-in). |
 | The callback reaches CareerPilot but the log shows `401 invalid_client` | Check that the Go terminal has the active Client ID and Secret from the same LinkedIn app. Restart Go after exporting them. |
 | You need a backend warning | Read the Go terminal or run `tail -f /tmp/careerpilot-go.log` if you started it using the README command. Share the warning line without credentials or full callback URLs. |
+
+<img width="1712" height="1034" alt="image" src="https://github.com/user-attachments/assets/07cdb6b7-a7d6-4000-ab90-fdd41e494378" />
+
+<img width="671" height="725" alt="image" src="https://github.com/user-attachments/assets/eed89c18-e7e8-4831-a675-7bd28140ba43" />
+
+<img width="447" height="926" alt="image" src="https://github.com/user-attachments/assets/e2c82714-c2bf-4a3c-8ff9-116339110993" />
+
+<img width="1383" height="764" alt="image" src="https://github.com/user-attachments/assets/6673da02-2717-4697-918e-10a87c41eb25" />
+
+<img width="1654" height="645" alt="image" src="https://github.com/user-attachments/assets/2823e033-9f98-40a2-823b-9f9ad696b58d" />
+
