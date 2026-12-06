@@ -1,0 +1,104 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-panel: var(--panel);
+  --color-primary: var(--primary);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-line: var(--accent-line);
+  --color-warm: var(--warm);
+  --color-line: var(--line);
+  --color-error: var(--error);
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+    --page: #f7f7fb;
+    --surface: #fff;
+    --ink: #1f2937;
+    --muted: #596273;
+    --line: #e2e3ec;
+    --panel: #f3f4fa;
+    --primary: #4f56d3;
+    --accent: #4449b5;
+    --accent-soft: #eef0ff;
+    --accent-line: #dfe1fa;
+    --warm: #faf0e3;
+    --error: #ac2823;
+  }
+
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --page: #171821;
+    --surface: #20222e;
+    --ink: #edeefa;
+    --muted: #b5b9cf;
+    --line: #393d51;
+    --panel: #292c3c;
+    --primary: #555bcf;
+    --accent: #c2c5ff;
+    --accent-soft: #303355;
+    --accent-line: #444878;
+    --warm: #342b2a;
+    --error: #ff9f98;
+  }
+
+  body {
+    @apply bg-page text-ink antialiased;
+  }
+
+  :where(a, button, input, textarea, select, summary):focus-visible {
+    @apply outline-2 outline-offset-3 outline-accent;
+  }
+
+  button {
+    @apply cursor-pointer disabled:cursor-default disabled:opacity-60;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-xl border border-line bg-surface p-5 shadow-xs;
+  }
+
+  .card-warm {
+    @apply bg-warm;
+  }
+
+  .workspace-link {
+    @apply flex min-h-10 items-center justify-between gap-1 rounded-lg px-3 py-2 text-sm font-medium text-muted hover:bg-panel hover:text-ink aria-[current=page]:bg-accent-soft aria-[current=page]:text-accent;
+  }
+
+  .filter-button {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-panel aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-accent;
+  }
+
+  .field {
+    @apply mt-2 block w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-base text-ink;
+  }
+
+  .primary {
+    @apply rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-primary/90;
+  }
+
+  .secondary {
+    @apply rounded-lg border border-line bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-panel;
+  }
+
+  .text-action {
+    @apply font-medium text-accent underline underline-offset-4 hover:opacity-75;
+  }
+
+  .profile-progress {
+    @apply h-1.5 appearance-none overflow-hidden rounded-full bg-accent-soft;
+  }
+
+  .profile-progress::-webkit-progress-bar { background: var(--accent-soft); }
+  .profile-progress::-webkit-progress-value { background: var(--primary); }
+  .profile-progress::-moz-progress-bar { background: var(--primary); }
+}
